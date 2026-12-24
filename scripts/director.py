@@ -167,7 +167,9 @@ def arguments(argv=None):
     info.add_argument("--scene")
     run = sub.add_parser("run", help="Создать, изменить или рассчитать проект")
     run.add_argument("--source", type=Path)
-    run.add_argument("--script", type=Path)
+    setup = run.add_mutually_exclusive_group()
+    setup.add_argument("--script", type=Path)
+    setup.add_argument("--edit", type=Path, help="Собрать новую монтажную сцену из плана JSON (Blender 5.3)")
     run.add_argument("--scene")
     run.add_argument("--out", type=Path, default=Path("video.mp4"))
     run.add_argument("--pack", action="store_true")
@@ -192,17 +194,22 @@ def run_job(binary, a):
         raise ValueError("Поддерживаются .mp4, .png и .blend. Для другого результата используйте отдельный экспорт.")
     if out.exists():
         raise FileExistsError(f"Результат уже есть, задайте новое имя: {out}")
-    if a.source is None and a.script is None:
-        raise ValueError("Укажите --source или --script")
+    if not (a.source or a.script or a.edit):
+        raise ValueError("Укажите --source, --script или --edit")
+    if a.edit and a.scene:
+        raise ValueError("--edit создаёт новую сцену. Задайте её имя в плане, без --scene")
     source = a.source.resolve(strict=True) if a.source else None
     script = a.script.resolve(strict=True) if a.script else None
+    edit = a.edit.resolve(strict=True) if a.edit else None
     audio = a.audio.resolve(strict=True) if a.audio else None
     if source and source.suffix.lower() != ".blend":
         raise ValueError("Входной проект должен быть .blend")
     if script and script.suffix.lower() != ".py":
         raise ValueError("Сценарий должен быть файлом .py")
-    if a.resume and (script or a.pack or ext == ".blend"):
-        raise ValueError("Продолжайте с сохранённым --source без --script и --pack")
+    if edit and edit.suffix.lower() != ".json":
+        raise ValueError("Монтажный план должен быть файлом .json")
+    if a.resume and (script or edit or a.pack or ext == ".blend"):
+        raise ValueError("Продолжайте с сохранённым --source без --script, --edit и --pack")
     if ext != ".mp4" and (audio or a.silent or a.end is not None):
         raise ValueError("Звук и --end относятся к видео")
     if ext == ".blend" and (a.start is not None or a.samples or a.percent or a.engine or a.device != "AUTO"):
@@ -220,9 +227,9 @@ def run_job(binary, a):
                 raise ValueError("Нет данных для продолжения")
         else:
             work.mkdir()
-    if script or a.pack or ext == ".blend":
+    if script or edit or a.pack or ext == ".blend":
         project = out if ext == ".blend" else work / "scene.blend"
-        saved = blender(binary, "build", source=source, script=script,
+        saved = blender(binary, "build", source=source, script=script, edit=edit,
                         scene=a.scene if source else None, dest=project, pack=a.pack)
         source = project
         if saved["dirty_images"]:

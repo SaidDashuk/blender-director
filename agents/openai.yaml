@@ -1,4 +1,4 @@
 interface:
   display_name: "Универсальный 3D-режиссёр для Blender"
-  short_description: "Создание сцен, анимация и выпуск видео в Blender"
-  default_prompt: "Используй $blender-director, чтобы создать в Blender анимацию по моему описанию и выдать готовое видео."
+  short_description: "3D-сцены, монтаж видео, превиз и аниматики в Blender"
+  default_prompt: "Используй $blender-director, чтобы собрать и проверить видео в Blender по моему описанию."

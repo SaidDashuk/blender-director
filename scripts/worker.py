@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import stage
+import vse
 
 
 def gpu(backend, enable=False):
@@ -58,6 +59,10 @@ def describe(scene):
     editor = scene.sequence_editor
     strips = list(editor.strips_all) if editor else []
     r = scene.render
+    try:
+        cast = json.loads(scene.get("bd_cast", "{}"))
+    except (TypeError, ValueError):
+        cast = None
     return {
         "blender": bpy.app.version_string, "file": bpy.data.filepath,
         "scene": scene.name, "scenes": [s.name for s in bpy.data.scenes],
@@ -70,8 +75,11 @@ def describe(scene):
         "missing": missing, "external": paths,
         "dirty_images": [i.name for i in bpy.data.images if i.is_dirty],
         "autoexec_blocked": bpy.app.autoexec_fail,
-        "sound": any(strip.type == "SOUND" and not strip.mute for strip in strips)
-                 or any(o.type == "SPEAKER" and o.data.sound for o in scene.objects),
+        "sound": vse.has_sound(scene),
+        "timeline": vse.describe(scene),
+        "sequencer_scene": getattr(getattr(bpy.context, "sequencer_scene", None), "name", None),
+        "cast": cast,
+        "marked": {o.name: o["bd_actor"] for o in scene.objects if isinstance(o.get("bd_actor"), str)},
         "visual_strips": any(st.type != "SOUND" and not st.mute for st in strips),
     }
 
@@ -80,6 +88,8 @@ def build(job, scene):
     dest = Path(job["dest"])
     if dest.exists() or dest.suffix.lower() != ".blend":
         raise FileExistsError(dest)
+    if job.get("edit"):
+        vse.build(Path(job["edit"]), separate=bool(job.get("source")))
     if job.get("script"):
         script = Path(job["script"])
         runpy.run_path(str(script), init_globals={
