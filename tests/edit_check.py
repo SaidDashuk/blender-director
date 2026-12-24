@@ -28,12 +28,12 @@ def edit(root):
     def card(name, rgb, at):
         return dict(id=name, kind="color", rgb=rgb, at=at, length=6, channel=1)
 
-    plan = dict(fps=12, frames=12, size=[160, 90],
+    plan = dict(frames=12, size=[160, 90],
                 strips=[card("Красный", [1, 0, 0], 1), card("Синий", [0, 0, 1], 7)])
     src = root / "исходник.mp4"
     original = write(root, "две карточки.json", plan)
     result = request("run", "--edit", original, "--out", src)
-    assert result["verify"]["frames"] == 12
+    assert result["verify"]["frames"] == 12 and result["verify"]["fps"] == 30
     frames = rgb(src)
     assert frames[5][0] > 230 and frames[6][2] > 230
     with wave.open(str(root / "пауза.wav"), "wb") as silence:
@@ -72,6 +72,7 @@ ed.strips["Титр"].text = "Ещё дубль"
     assert any(t.get("text") == "Ещё дубль" for t in next_info["timeline"])
     assert hashlib.sha256(out.read_bytes()).digest() == prior
     for i, (bad, expected) in enumerate([
+        (dict(plan, fps="24000/1001"), "Минимальная"),
         (dict(plan, fps=24), "частота"),
         (dict(plan, frames=9), "Нет изображения"),
         (dict(plan, strips=[dict(plan["strips"][0], length=14)], frames=14), "выход за исходник"),
@@ -79,12 +80,19 @@ ed.strips["Титр"].text = "Ещё дубль"
     ]):
         assert expected in request("run", "--edit", write(root, f"bad{i}.json", bad),
                                    "--out", root / "отказ.blend", fails=True)
-    print("VSE, интервалы, титр, переход, аудиопоток, копия и 4 отказа проверены", flush=True)
+    print("VSE, интервалы, титр, переход, аудиопоток, копия и 5 отказов проверены", flush=True)
 
 
 SETUP = """
 import focus, previz, techvis, math
-stage.setup(1, (320,180), 12)
+for mode in ["cinematic", *previz.PROFILES, "Action Preview"]:
+    stage.setup(2)
+    previz.configure(scene, mode)
+    expected = 60 if mode in ("action-previs", "Action Preview") else 30
+    assert scene.render.fps == expected and scene.frame_end == 2 * expected
+stage.setup(1, profile="action-previs")
+assert scene.frame_end == 60
+stage.setup(.5, (320,180), 24)
 scene.unit_settings.system = 'METRIC'
 cam = stage.camera((0,-5,0), (0,0,0))
 techvis.lens(scene, cam, 40, (36,20.25))
@@ -137,7 +145,7 @@ def previz(root):
     info = request("run", "--script", write(root, "план.py", SETUP), "--out", project)
     assert len(info["cast"]) == len(info["marked"]) == 2
     assert info["cast"]["D"]["reference"] == "REF_D"
-    scene_plan = dict(size=[160, 90], fps=12, frames=1,
+    scene_plan = dict(size=[160, 90], fps=24, frames=1,
                       strips=[dict(kind="scene", id="План", scene=info["scene"], at=1, length=1, channel=1)])
     still = root / "панель.png"
     request("run", "--source", project, "--edit", write(root, "вставка.json", scene_plan), "--out", still)
@@ -145,7 +153,7 @@ def previz(root):
     pixels = list(zip(frame[::3], frame[1::3], frame[2::3]))
     assert sum(r > 150 and g > 110 and b < 90 for r, g, b in pixels) > 40
     assert sum(b > 140 and r < 100 and g < 150 for r, g, b in pixels) > 40
-    plates = dict(size=[160, 90], fps=12, frames=4,
+    plates = dict(size=[160, 90], profile="action-previs", frames=4,
                   strips=[dict(kind="image", file=still.name, id="Рисунок", at=1, channel=1, length=4)])
     board = root / "панели.blend"
     request("run", "--edit", write(root, "панели.json", plates), "--out", board)
@@ -154,7 +162,7 @@ import focus
 focus.layer(scene, scene.sequence_editor.strips["Рисунок"], 2, [(1,0), (4,20)])
 """)
     cut = root / "аниматик.mp4"
-    request("run", "--source", board, "--script", blur, "--out", cut)
+    assert request("run", "--source", board, "--script", blur, "--out", cut)["verify"]["fps"] == 60
     frames = rgb(cut)
     assert len(frames) == 4 and sum(abs(a-b) for a,b in zip(frames[0],frames[-1])) > 10000
     print("Оптика, расчёт движения, профили, метки, фокус, Scene Strip и аниматик проверены")

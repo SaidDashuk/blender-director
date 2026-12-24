@@ -1,4 +1,5 @@
 """Инструменты постановки для сценариев Blender 5.x. Импортировать внутри Blender."""
+from fractions import Fraction
 from math import radians
 from pathlib import Path
 
@@ -6,11 +7,29 @@ import bpy
 from mathutils import Vector
 
 
-def setup(seconds, size=(1920, 1080), fps=24, engine="CYCLES", samples=64):
+def profile_name(profile):
+    name = (profile or "").lower().replace("_", "-").replace(" ", "-")
+    return "action-previs" if name == "action-preview" else name
+
+
+def frame_rate(fps=None, profile=None):
+    if fps is None:
+        return 60 if profile_name(profile) == "action-previs" else 30
+    rate = Fraction(str(fps))
+    if rate < 24:
+        raise ValueError("Минимальная частота видео — 24 кадра/с")
+    return float(rate)
+
+
+def setup(seconds, size=(1920, 1080), fps=None, engine="CYCLES", samples=64, profile=None):
     """Задаёт хронометраж и расчёт текущей сцены, не удаляя её объекты."""
-    if seconds <= 0 or fps < 1 or min(size) < 1:
+    explicit = fps is not None
+    fps = frame_rate(fps, profile)
+    if seconds <= 0 or min(size) < 1:
         raise ValueError("Проверьте длительность, частоту и размер кадра")
     scene = bpy.context.scene
+    scene["bd_explicit_fps"] = explicit
+    scene["bd_seconds"] = float(seconds)
     r = scene.render
     r.resolution_x, r.resolution_y = size
     r.resolution_percentage = 100

@@ -237,6 +237,19 @@ def configure(scene, profile):
     """Профиль нового плана до добавления полос VSE. Монтаж изображений не требует 3D."""
     if scene.sequence_editor and scene.sequence_editor.strips:
         raise ValueError("Задавайте профиль на исходном плане до сборки VSE")
+    import stage
+    profile = stage.profile_name(profile)
+    if profile not in PROFILES and profile != "cinematic":
+        raise ValueError(f"Неизвестный профиль: {profile}")
+    r = scene.render
+    current = r.fps / r.fps_base
+    rate = stage.frame_rate(current if scene.get("bd_explicit_fps") else None, profile)
+    if rate != current:
+        if scene.timeline_markers or bpy.data.actions or scene.animation_data:
+            raise ValueError("Задайте stage.setup(..., profile=...) до анимации или пересчитайте ключи по времени")
+        seconds = scene.get("bd_seconds", (scene.frame_end - scene.frame_start + 1) / current)
+        scene.frame_end = scene.frame_start + max(1, round(seconds * rate)) - 1
+        r.fps, r.fps_base = rate, 1
     if profile == "cinematic":
         if any(o.get("bd_actor") for o in scene.objects):
             raise ValueError("Финальная сцена содержит служебные метки. Возьмите чистую версию")

@@ -1,5 +1,5 @@
 """Монтаж в Blender 5.3. Границы на шкале [at, at + length), in от нуля."""
-from fractions import Fraction
+import stage
 import json
 from math import isclose, isfinite
 
@@ -194,10 +194,10 @@ def _expand(rows):
 
 def assemble(scene, plan, root):
     """Применять только к пустой монтажной шкале. Возвращает созданные полосы по ID."""
-    _fields(plan, "name size fps frames strips")
+    _fields(plan, "name size fps frames strips profile")
     if scene.sequence_editor and scene.sequence_editor.strips:
         raise ValueError("Нужна пустая шкала")
-    rate = float(Fraction(str(plan["fps"])))
+    rate = stage.frame_rate(plan.get("fps"), plan.get("profile"))
     if not 1 <= rate <= 240:
         raise ValueError("Проверьте частоту кадров")
     width, height = plan["size"]

@@ -111,6 +111,8 @@ def render(job, scene):
     r = scene.render
     folder = Path(job["folder"])
     still = job["still"]
+    if not still:
+        stage.frame_rate(r.fps / r.fps_base)
     if job.get("engine"):
         r.engine = job["engine"]
     if job.get("samples"):

@@ -35,7 +35,7 @@ def check(root):
         audio.writeframes((b"\x00\x01" * 48 + b"\x00\xff" * 48) * 250)
     script = root / "постановка.py"
     script.write_text("""
-stage.setup(.5, (160, 96), 12, samples=2)
+stage.setup(.25, (160, 96), 24, samples=2)
 mesh = stage.import_model(ROOT / "mesh.obj")[0]
 mesh.hide_render = True
 obj = stage.block("Метка", (0,0,0), (1,1,1), stage.material("Материал", (.1,.5,.2)), .06)
@@ -56,7 +56,7 @@ stage.area("Проверка", (-1,-2,3), (0,0,0), 500, (3,4))
     report = request(*args, "--audio", root / "tone.wav")
     assert report["verify"]["frames"] == 6 and report["verify"]["audio"] == "aac"
     request("verify", movie, "--frames", "9", fails=True)
-    request("verify", movie, "--size", "160", "96", "--sound", "--frames", 6, "--fps", 12)
+    request("verify", movie, "--size", "160", "96", "--sound", "--frames", 6, "--fps", 24)
     frames = root / (movie.name + ".work") / "frames"
     start, end = frames / "0000001.png", frames / "0000006.png"
     assert start.read_bytes() != end.read_bytes()
@@ -72,6 +72,11 @@ stage.area("Проверка", (-1,-2,3), (0,0,0), 500, (3,4))
     still = request("run", "--source", scene, "--out", image, "--start", 1, "--device", "CPU")
     assert still["render"]["frames"] == 1 and image.read_bytes().startswith(b"\x89PNG")
     change = root / "изменение.py"
+    change.write_text("scene.render.fps = 12", encoding="utf-8")
+    low = root / "низкая.mp4"
+    assert "Минимальная" in request("run", "--source", scene, "--script", change,
+                                    "--out", low, fails=True)
+    assert not low.exists()
     change.write_text('stage.anchor("Правка")\n', encoding="utf-8")
     version = root / "версия.blend"
     info = request("run", "--source", scene, "--script", change, "--out", version, "--pack")
