@@ -56,8 +56,7 @@ stage.key(cam, scene.frame_end, location=p + Vector((0, 0.5, 0)))
 ```text
 python scripts/director.py run --script "проект/постановка.py" --out "проект/v01.blend"
 python scripts/director.py run --source "проект/v01.blend" --script "проект/правка.py" --out "проект/v02.blend"
-python scripts/director.py run --source "проект/v02.blend" --start 12 --percent 50 --out "проект/кадр.png"
-python scripts/director.py run --source "проект/v02.blend" --engine CYCLES --samples 4 --percent 25 --out "проект/черновик.mp4"
+python scripts/director.py run --source "проект/v02.blend" --start 12 --out "проект/кадр.png"
 python scripts/director.py run --source "проект/v02.blend" --out "проект/фильм.mp4"
 ```
 

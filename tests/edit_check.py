@@ -85,6 +85,26 @@ ed.strips["Титр"].text = "Ещё дубль"
 
 SETUP = """
 import focus, previz, techvis, math
+def appearance():
+    r, c, e = scene.render, scene.cycles, scene.eevee
+    return (r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage,
+            r.use_simplify, r.use_motion_blur, r.use_compositing, c.samples,
+            c.max_bounces, c.use_denoising, c.use_adaptive_sampling, e.use_shadows,
+            e.use_raytracing, e.taa_render_samples, scene.view_settings.view_transform,
+            scene.view_settings.exposure)
+
+for engine in ("CYCLES", "BLENDER_EEVEE"):
+    stage.setup(2, (2560,1440), 25, engine=engine, samples=3)
+    scene.render.resolution_percentage = 75
+    scene.render.use_motion_blur = True
+    scene.cycles.max_bounces = 3
+    scene.view_settings.exposure = .5
+    original = appearance()
+    for mode in ("preview", "animatic", "previs", "3d-previs", "Action Preview", "cinematic-previs"):
+        previz.configure(scene, mode)
+        assert appearance() == original, (mode, engine)
+        assert scene.render.fps == 25 and scene.frame_end == 50
+
 for mode in ["cinematic", *previz.PROFILES, "Action Preview"]:
     stage.setup(2)
     previz.configure(scene, mode)
@@ -123,6 +143,9 @@ for bad in [{"P":cast["P"],"D":cast["P"]},dict(P=dict(cast["P"],colors=["син�
         raise AssertionError("Не обнаружены одинаковые метки")
 report = previz.mark(scene,cast,{"P":[a],"D":[b]})
 assert "REF_D" in report and a.active_material != b.active_material
+materials = (a.active_material, b.active_material)
+previz.mark(scene,cast,{"P":[a],"D":[b]},keep_materials=True)
+assert (a.active_material, b.active_material) == materials and a["bd_actor"] == "P"
 for pattern in ("checks","vertical","diagonal"):
     previz._material("Контроль",dict(cast["P"],pattern=pattern))
 d = focus.pull(scene,cam,[(1,a),(3,a),(10,8.0),(12,8.0)],fstop=4)

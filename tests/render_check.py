@@ -36,6 +36,8 @@ def check(root):
     script = root / "постановка.py"
     script.write_text("""
 stage.setup(.25, (160, 96), 24, samples=2)
+if hasattr(scene.render.image_settings, "media_type"):
+    scene.render.image_settings.media_type = "VIDEO"
 mesh = stage.import_model(ROOT / "mesh.obj")[0]
 mesh.hide_render = True
 obj = stage.block("Метка", (0,0,0), (1,1,1), stage.material("Материал", (.1,.5,.2)), .06)

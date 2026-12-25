@@ -138,6 +138,9 @@ def render(job, scene):
     scene.frame_start, scene.frame_end = first, last
     if (scene.frame_start, scene.frame_end) != (first, last):
         raise ValueError("Границы выходят за диапазон Blender")
+    # В проектах с выводом видео Blender 5.3 разрешает PNG только в режиме изображений.
+    if hasattr(r.image_settings, "media_type"):
+        r.image_settings.media_type = "IMAGE"
     r.image_settings.file_format = "PNG"
     r.image_settings.color_mode = "RGBA" if still else "RGB"
     r.image_settings.color_depth = "8"

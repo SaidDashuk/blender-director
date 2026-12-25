@@ -138,8 +138,8 @@ def _material(key, card):
     mat.diffuse_color = _rgba(card["colors"][1])
     return mat
 
-def mark(scene, cast, parts):
-    """Присвоить метки явно указанным сеткам в рабочей копии. Реестр общий для планов."""
+def mark(scene, cast, parts, *, keep_materials=False):
+    """Записать ID. Для готовых узоров keep_materials=True сохраняет материалы одежды."""
     report = legend(cast)
     if not parts or not set(parts) <= set(cast):
         raise ValueError("Укажите участников плана из реестра")
@@ -158,8 +158,11 @@ def mark(scene, cast, parts):
                 raise ValueError(f"{obj.name}: проверьте принадлежность участнику")
             seen.add(obj)
     for key, objects in parts.items():
-        mat = _material(key, cast[key])
+        mat = None if keep_materials else _material(key, cast[key])
         for obj in objects:
+            obj["bd_actor"] = key
+            if keep_materials:
+                continue
             if not obj.material_slots:
                 if obj.data.users > 1:
                     obj.data = obj.data.copy()
@@ -167,7 +170,6 @@ def mark(scene, cast, parts):
             for slot in obj.material_slots:
                 slot.link = "OBJECT"
                 slot.material = mat
-            obj["bd_actor"] = key
     scene["bd_cast"] = json.dumps(cast, ensure_ascii=False)
     sheet = bpy.data.texts.new("Метки • " + scene.name)
     sheet.write(report)
@@ -189,7 +191,7 @@ def _fit(r, max_side):
 
 
 def draft(scene, samples=8, engine="CYCLES", max_side=960):
-    """Быстрый режим для отдельной сцены с упрощёнными материалами."""
+    """Отдельный технический вид. Меняет рендер, поэтому работай в копии."""
     if engine not in {"CYCLES", "BLENDER_EEVEE"} or type(samples) is not int or samples < 1:
         raise ValueError("Нужны CYCLES или BLENDER_EEVEE и положительное число сэмплов")
     r = scene.render
@@ -215,13 +217,14 @@ def draft(scene, samples=8, engine="CYCLES", max_side=960):
     scene.view_settings.gamma = 1
 
 
-# Профили для самостоятельных рабочих копий. Частота, оптика и время остаются прежними.
+# None сохраняет рендер постановки. Только технические виды получают параметры схемы.
 PROFILES = {
-    "preview": ("CYCLES", 4, 640),
-    "animatic": ("CYCLES", 4, 960),
-    "previs": ("CYCLES", 8, 960),
-    "3d-previs": ("CYCLES", 8, 960),
-    "action-previs": ("CYCLES", 8, 1280),
+    "preview": None,
+    "animatic": None,
+    "previs": None,
+    "3d-previs": None,
+    "action-previs": None,
+    "cinematic-previs": None,
     "techvis": ("CYCLES", 8, 1280),
     "3d-techvis": ("CYCLES", 8, 1280),
     "techvis-animation": ("CYCLES", 8, 1280),
@@ -229,7 +232,6 @@ PROFILES = {
     "camera-layout": ("CYCLES", 8, 1920),
     "blocking-diagram": ("CYCLES", 8, 1920),
     "lighting-diagram": ("CYCLES", 8, 1920),
-    "cinematic-previs": ("BLENDER_EEVEE", 16, 1280),
 }
 
 
@@ -257,7 +259,7 @@ def configure(scene, profile):
         scene.eevee.taa_render_samples = 64
         scene.eevee.use_shadows = True
         scene.render.use_compositing = True
-    else:
+    elif PROFILES[profile] is not None:
         engine, samples, size = PROFILES[profile]
         draft(scene, samples, engine, size)
     scene["bd_profile"] = profile
